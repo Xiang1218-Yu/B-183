@@ -1,4 +1,8 @@
 import { useState, useMemo } from "react";
+import PriceBarChart from "./components/charts/PriceBarChart";
+import PriceBoxPlot from "./components/charts/PriceBoxPlot";
+import ScoreTrendChart from "./components/charts/ScoreTrendChart";
+import CompetitorRadarChart from "./components/charts/CompetitorRadarChart";
 import "./App.css";
 
 function App() {
@@ -516,6 +520,50 @@ function App() {
                   </tbody>
                 </table>
               </div>
+            </div>
+          </div>
+        </div>
+
+        {/* 可视化图表区域 */}
+        <div className="mt-6">
+          <h2 className="text-xl font-bold text-gray-800 mb-4 flex items-center gap-2">
+            <span className="w-1 h-7 bg-indigo-500 rounded-full" />
+            数据可视化分析
+          </h2>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* 报价分布柱状图 */}
+            <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 hover:shadow-md transition-shadow duration-300">
+              <PriceBarChart
+                results={results}
+                benchmark={benchmarkDisplay.benchmark}
+                limitPrice={limitPrice}
+              />
+            </div>
+
+            {/* 报价分布箱线图 */}
+            <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 hover:shadow-md transition-shadow duration-300">
+              <PriceBoxPlot
+                results={results}
+                benchmark={benchmarkDisplay.benchmark}
+              />
+            </div>
+
+            {/* 得分变化趋势图 */}
+            <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 hover:shadow-md transition-shadow duration-300">
+              <ScoreTrendChart
+                results={results}
+                benchmark={benchmarkDisplay.benchmark}
+              />
+            </div>
+
+            {/* 竞争对手报价雷达图 */}
+            <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 hover:shadow-md transition-shadow duration-300">
+              <CompetitorRadarChart
+                results={results}
+                benchmark={benchmarkDisplay.benchmark}
+                maxScore={maxScore}
+              />
             </div>
           </div>
         </div>
