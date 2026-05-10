@@ -1,24 +1,31 @@
 import { useState, useMemo } from "react";
 import "./App.css";
+// 引入已封装的图表组件（可复用 + 单例）
+import {
+  QuoteBarChart,
+  QuoteBoxChart,
+  ScoreTrendChart,
+  CompetitorRadarChart,
+} from "./components/charts";
 
 function App() {
-  // Configuration State
+  // ====== 配置状态 ======
   const [mode, setMode] = useState("double"); // 'double' | 'single'
   const [limitPrice, setLimitPrice] = useState(1000000);
-  const [controlWeight, setControlWeight] = useState(30); // 30% Limit Price
-  const [avgWeight, setAvgWeight] = useState(70); // 70% Average Price
+  const [controlWeight, setControlWeight] = useState(30);
+  const [avgWeight, setAvgWeight] = useState(70);
   const [maxScore, setMaxScore] = useState(100);
-  const [deductionFactor, setDeductionFactor] = useState(1); // Points deducted per 1% deviation
+  const [deductionFactor, setDeductionFactor] = useState(1);
 
-  // Bidders State
+  // ====== 投标人状态 ======
   const [bidders, setBidders] = useState([
     { id: 1, name: "投标人 A", price: 980000 },
     { id: 2, name: "投标人 B", price: 950000 },
     { id: 3, name: "投标人 C", price: 920000 },
-    { id: 4, name: "投标人 D", price: 1050000 }, // Intentionally over limit for demo
+    { id: 4, name: "投标人 D", price: 1050000 },
   ]);
 
-  // Actions
+  // ====== 增删改投标人 ======
   const addBidder = () => {
     setBidders([
       ...bidders,
@@ -36,13 +43,13 @@ function App() {
 
   const updateBidder = (id, field, value) => {
     setBidders(
-      bidders.map((b) => (b.id === id ? { ...b, [field]: value } : b)),
+      bidders.map((b) => (b.id === id ? { ...b, [field]: value } : b))
     );
   };
 
-  // Calculation Logic
+  // ====== 计算结果（得分、排名） ======
   const results = useMemo(() => {
-    // 1. Identify Valid Bids
+    // 1. 识别有效投标
     const validBidders = bidders.filter((b) => {
       const p = parseFloat(b.price);
       return !isNaN(p) && p > 0 && p <= limitPrice;
@@ -50,30 +57,26 @@ function App() {
 
     const validPrices = validBidders.map((b) => parseFloat(b.price));
 
-    // 2. Calculate Benchmark
+    // 2. 计算基准价
     let benchmark = 0;
     let avgPrice = 0;
 
     if (validPrices.length > 0) {
       if (mode === "single") {
-        // Single Low: Benchmark is the lowest valid price
         benchmark = Math.min(...validPrices);
       } else {
-        // Double Low: Composite of Limit and Average
         const sum = validPrices.reduce((acc, val) => acc + val, 0);
         avgPrice = sum / validPrices.length;
-        // Formula: Limit * K1 + Avg * K2
         benchmark =
           limitPrice * (controlWeight / 100) + avgPrice * (avgWeight / 100);
       }
     }
 
-    // 3. Calculate Scores
+    // 3. 计算得分
     return bidders
       .map((b) => {
         const p = parseFloat(b.price);
 
-        // Validity Check
         if (isNaN(p) || p <= 0)
           return {
             ...b,
@@ -91,21 +94,16 @@ function App() {
             reason: "超限价",
           };
 
-        // Score Calculation
         let score = 0;
-        let deviation = 0; // Percentage deviation
+        let deviation = 0;
 
         if (benchmark > 0) {
           if (mode === "single") {
-            // Single Low: Lowest price = max score.
-            // Often logic is: S - (Price - Benchmark)/Benchmark * 100 * k
-            // Since Price >= Benchmark (lowest), deviation is positive.
             const diff = p - benchmark;
             const ratio = (diff / benchmark) * 100;
             deviation = ratio;
             score = maxScore - ratio * deductionFactor;
           } else {
-            // Double Low: |Price - Benchmark|
             const diff = Math.abs(p - benchmark);
             const ratio = (diff / benchmark) * 100;
             deviation = ratio;
@@ -116,21 +114,13 @@ function App() {
         return {
           ...b,
           isValid: true,
-          score: Math.max(0, score).toFixed(2), // No negative scores
+          score: Math.max(0, score).toFixed(2),
           deviation: deviation.toFixed(2),
           reason: "有效",
         };
       })
-      .sort((a, b) => b.score - a.score); // Sort by score descending
-  }, [
-    bidders,
-    mode,
-    limitPrice,
-    controlWeight,
-    avgWeight,
-    maxScore,
-    deductionFactor,
-  ]);
+      .sort((a, b) => b.score - a.score);
+  }, [bidders, mode, limitPrice, controlWeight, avgWeight, maxScore, deductionFactor]);
 
   const benchmarkDisplay = useMemo(() => {
     const validBidders = bidders.filter((b) => {
@@ -153,9 +143,145 @@ function App() {
     return { avg, benchmark: bench };
   }, [bidders, mode, limitPrice, controlWeight, avgWeight]);
 
+  // =====================================================
+  // 图表所需数据（从当前投标人数据派生）
+  // =====================================================
+
+  // ---- 1. 报价分布柱状图 ----
+  // 把报价按区间分组统计
+  const barChartData = useMemo(() => {
+    const validPrices = bidders
+      .map((b) => parseFloat(b.price))
+      .filter((p) => !isNaN(p) && p > 0);
+
+    // 以最高限价的 1/4 划分四个区间
+    const step = limitPrice / 4;
+    const buckets = [0, 0, 0, 0, 0]; // 5 档
+    const labels = [];
+    for (let i = 0; i < 5; i++) {
+      const from = i === 0 ? 0 : i * step;
+      const to = (i + 1) * step;
+      labels.push(
+        i === 4
+          ? `${(to / 10000).toFixed(0)}万+`
+          : `${(from / 10000).toFixed(0)}-${(to / 10000).toFixed(0)}万`
+      );
+    }
+    validPrices.forEach((p) => {
+      const idx = Math.min(4, Math.floor(p / step));
+      buckets[idx]++;
+    });
+    return { categories: labels, values: buckets };
+  }, [bidders, limitPrice]);
+
+  // ---- 2. 报价分布箱线图 ----
+  // 这里只有一组（当前所有投标人），为展示箱线图特性，我们构造多组模拟数据
+  const boxChartData = useMemo(() => {
+    // 当前组五数统计
+    const prices = bidders
+      .map((b) => parseFloat(b.price))
+      .filter((p) => !isNaN(p) && p > 0)
+      .sort((a, b) => a - b);
+
+    const quantile = (arr, q) => {
+      const pos = (arr.length - 1) * q;
+      const base = Math.floor(pos);
+      const rest = pos - base;
+      if (arr[base + 1] !== undefined) {
+        return arr[base] + rest * (arr[base + 1] - arr[base]);
+      }
+      return arr[base];
+    };
+
+    const currentGroup =
+      prices.length > 0
+        ? [
+            prices[0],
+            quantile(prices, 0.25),
+            quantile(prices, 0.5),
+            quantile(prices, 0.75),
+            prices[prices.length - 1],
+          ].map((v) => Math.round(v / 10000))
+        : [0, 0, 0, 0, 0];
+
+    // 两组竞品模拟数据（单位：万）
+    return {
+      categories: ["本次投标", "竞品A历史", "竞品B历史"],
+      boxData: [
+        currentGroup,
+        [85, 89, 93, 97, 102],
+        [88, 91, 95, 99, 105],
+      ],
+      outliers: [],
+    };
+  }, [bidders]);
+
+  // ---- 3. 得分变化趋势图 ----
+  // 展示各投标人近 6 轮模拟得分趋势（含当前轮）
+  const trendChartData = useMemo(() => {
+    const validResults = results.filter((r) => r.isValid);
+    // 模拟历史 5 轮数据
+    const historyRounds = ["第1轮", "第2轮", "第3轮", "第4轮", "第5轮", "当前轮"];
+    const seriesList = validResults.map((r, idx) => {
+      // 随机但可复现的历史得分
+      const seed = r.id * 31 + idx;
+      const baseScore = parseFloat(r.score);
+      const history = Array.from({ length: 5 }, (_, i) => {
+        const jitter = ((seed * (i + 1)) % 20) - 10;
+        return Math.max(0, Math.min(100, baseScore + jitter));
+      });
+      return {
+        name: r.name,
+        data: [...history, baseScore],
+        areaStyle: idx === 0,
+      };
+    });
+    return { xData: historyRounds, seriesList };
+  }, [results]);
+
+  // ---- 4. 竞争对手雷达图 ----
+  // 从得分、报价、偏差等维度进行对比
+  const radarChartData = useMemo(() => {
+    const validResults = results.filter((r) => r.isValid);
+    const indicators = [
+      { name: "得分", max: 100 },
+      { name: "价格竞争力", max: 100 },
+      { name: "偏差控制", max: 100 },
+      { name: "历史稳定性", max: 100 },
+      { name: "综合评估", max: 100 },
+    ];
+
+    const seriesList = validResults.map((r, idx) => {
+      const score = parseFloat(r.score);
+      const priceRatio = Math.max(
+        0,
+        100 - ((r.price - limitPrice * 0.8) / (limitPrice * 0.2)) * 100
+      );
+      const deviationScore = Math.max(0, 100 - parseFloat(r.deviation) * 2);
+      const stability = 100 - (idx * 5);
+      const overall =
+        (score * 0.4 + priceRatio * 0.2 + deviationScore * 0.2 + stability * 0.2);
+      return {
+        name: r.name,
+        value: [
+          Math.round(score),
+          Math.round(Math.min(100, priceRatio)),
+          Math.round(Math.min(100, deviationScore)),
+          Math.round(stability),
+          Math.round(overall),
+        ],
+      };
+    });
+
+    return { indicators, seriesList };
+  }, [results, limitPrice]);
+
+  // =====================================================
+  // 渲染
+  // =====================================================
   return (
     <div className="min-h-screen bg-gray-50 p-8 text-gray-800">
-      <div className="max-w-6xl mx-auto space-y-6">
+      <div className="max-w-7xl mx-auto space-y-6">
         {/* Header */}
         <header className="md:flex md:items-center md:justify-between pb-6 border-b border-gray-200">
           <div>
@@ -163,7 +289,7 @@ function App() {
               投标报价模拟计算器
             </h1>
             <p className="text-gray-500 mt-1">
-              支持单低与双低模式，实时计算得分
+              支持单低与双低模式，实时计算得分 + 多维度可视化
             </p>
           </div>
           <div className="flex gap-2 mt-4 md:mt-0">
@@ -183,7 +309,7 @@ function App() {
         </header>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Left Column: Configuration */}
+          {/* 左列：配置 */}
           <div className="lg:col-span-1 space-y-6">
             <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 hover:shadow-md transition-shadow duration-300">
               <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
@@ -333,9 +459,8 @@ function App() {
             </div>
           </div>
 
-          {/* Right Column: Bidders & Results */}
+          {/* 右列：投标人管理 + 结果 */}
           <div className="lg:col-span-2 space-y-6">
-            {/* Bidder List */}
             <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-md transition-shadow duration-300">
               <div className="p-6 border-b border-gray-100 flex justify-between items-center">
                 <h2 className="text-lg font-semibold">
@@ -411,7 +536,6 @@ function App() {
               </div>
             </div>
 
-            {/* Results Table */}
             <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-md transition-shadow duration-300">
               <div className="p-6 border-b border-gray-100">
                 <h2 className="text-lg font-semibold text-gray-800">
@@ -519,6 +643,60 @@ function App() {
             </div>
           </div>
         </div>
+
+        {/* ========= 图表展示区 ========= */}
+        <section className="pt-6 border-t border-gray-200">
+          <h2 className="text-2xl font-bold text-gray-800 mb-6 flex items-center gap-2">
+            <span className="w-1.5 h-8 bg-blue-600 rounded-full"></span>
+            可视化分析
+          </h2>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* 1. 报价分布 - 柱状图 */}
+            <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+              <QuoteBarChart
+                chartKey="quote_bar_chart"
+                categories={barChartData.categories}
+                values={barChartData.values}
+                title="报价分布柱状图"
+                unit="笔"
+              />
+            </div>
+
+            {/* 2. 报价分布 - 箱线图 */}
+            <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+              <QuoteBoxChart
+                chartKey="quote_box_chart"
+                categories={boxChartData.categories}
+                boxData={boxChartData.boxData}
+                outliers={boxChartData.outliers}
+                title="报价分布箱线图"
+                unit="万"
+              />
+            </div>
+
+            {/* 3. 得分变化趋势图 */}
+            <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+              <ScoreTrendChart
+                chartKey="score_trend_chart"
+                xData={trendChartData.xData}
+                seriesList={trendChartData.seriesList}
+                title="得分变化趋势图"
+                unit="分"
+              />
+            </div>
+
+            {/* 4. 竞争对手雷达图 */}
+            <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+              <CompetitorRadarChart
+                chartKey="competitor_radar_chart"
+                indicators={radarChartData.indicators}
+                seriesList={radarChartData.seriesList}
+                title="竞争对手多维对比"
+              />
+            </div>
+          </div>
+        </section>
       </div>
     </div>
   );
