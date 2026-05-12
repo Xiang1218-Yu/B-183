@@ -1,5 +1,12 @@
 import { useState, useMemo } from "react";
 import "./App.css";
+import {
+  BarChart,
+  BoxplotChart,
+  TrendChart,
+  RadarChart,
+  ChartManager,
+} from "./components/charts";
 
 function App() {
   // Configuration State
@@ -517,6 +524,161 @@ function App() {
                 </table>
               </div>
             </div>
+          </div>
+        </div>
+
+        {/* 数据可视化展示区域 */}
+        <div className="space-y-6">
+          <header className="md:flex md:items-center md:justify-between pb-6 border-b border-gray-200">
+            <div>
+              <h2 className="text-2xl font-bold text-blue-600">
+                数据可视化分析
+              </h2>
+              <p className="text-gray-500 mt-1">
+                柱状图、箱线图展示报价分布，趋势图展示得分变化，雷达图对比竞争对手
+              </p>
+            </div>
+          </header>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* 柱状图 - 报价分布 */}
+            <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 hover:shadow-md transition-shadow duration-300">
+              <h3 className="text-lg font-semibold mb-4 text-gray-800">
+                柱状图 - 投标人报价分布
+              </h3>
+              <BarChart
+                id="bar-chart-price"
+                data={results.map((r) => ({
+                  name: r.name,
+                  value: parseFloat(r.price) || 0,
+                }))}
+                title="投标人报价分布"
+                xAxisName="投标人"
+                yAxisName="报价金额(元)"
+                style={{ height: "350px", width: "100%" }}
+              />
+            </div>
+
+            {/* 箱线图 - 报价统计分布 */}
+            <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 hover:shadow-md transition-shadow duration-300">
+              <h3 className="text-lg font-semibold mb-4 text-gray-800">
+                箱线图 - 报价统计分布
+              </h3>
+              <BoxplotChart
+                id="boxplot-price"
+                data={results.filter((r) => r.isValid).map((r) => parseFloat(r.price))}
+                categories={["报价分布"]}
+                title="报价统计箱线图"
+                yAxisName="报价金额(元)"
+                showOutliers={true}
+                style={{ height: "350px", width: "100%" }}
+              />
+            </div>
+
+            {/* 趋势分析图 - 得分变化趋势（模拟多轮得分数据） */}
+            <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 hover:shadow-md transition-shadow duration-300">
+              <h3 className="text-lg font-semibold mb-4 text-gray-800">
+                趋势图 - 得分变化趋势
+              </h3>
+              <TrendChart
+                id="trend-score"
+                data={[
+                  {
+                    name: "投标人 A",
+                    data: [85, 88, 92, 89, 95, 93, 96],
+                  },
+                  {
+                    name: "投标人 B",
+                    data: [78, 82, 85, 88, 90, 87, 92],
+                  },
+                  {
+                    name: "投标人 C",
+                    data: [90, 88, 85, 82, 86, 90, 88],
+                  },
+                  {
+                    name: "投标人 D",
+                    data: [70, 75, 80, 78, 82, 85, 83],
+                  },
+                ]}
+                categories={[
+                  "第1轮",
+                  "第2轮",
+                  "第3轮",
+                  "第4轮",
+                  "第5轮",
+                  "第6轮",
+                  "第7轮",
+                ]}
+                title="多轮投标得分变化趋势"
+                xAxisName="轮次"
+                yAxisName="得分"
+                smooth={true}
+                areaStyle={false}
+                showMarkPoint={true}
+                showMarkLine={true}
+                style={{ height: "350px", width: "100%" }}
+              />
+            </div>
+
+            {/* 雷达图 - 竞争对手多维度对比 */}
+            <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 hover:shadow-md transition-shadow duration-300">
+              <h3 className="text-lg font-semibold mb-4 text-gray-800">
+                雷达图 - 竞争对手多维度对比
+              </h3>
+              <RadarChart
+                id="radar-competitor"
+                indicators={[
+                  { name: "报价竞争力", max: 100 },
+                  { name: "技术方案", max: 100 },
+                  { name: "企业资质", max: 100 },
+                  { name: "项目经验", max: 100 },
+                  { name: "服务能力", max: 100 },
+                  { name: "交付周期", max: 100 },
+                ]}
+                data={[
+                  {
+                    name: "本公司",
+                    value: [85, 90, 88, 92, 87, 90],
+                  },
+                  {
+                    name: "竞争对手 A",
+                    value: [92, 85, 80, 88, 82, 85],
+                  },
+                  {
+                    name: "竞争对手 B",
+                    value: [78, 88, 92, 85, 90, 88],
+                  },
+                  {
+                    name: "竞争对手 C",
+                    value: [88, 82, 85, 80, 85, 82],
+                  },
+                ]}
+                title="竞争对手多维度对比分析"
+                areaStyle={true}
+                style={{ height: "350px", width: "100%" }}
+              />
+            </div>
+          </div>
+
+          {/* 当前得分柱状图 */}
+          <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 hover:shadow-md transition-shadow duration-300">
+            <h3 className="text-lg font-semibold mb-4 text-gray-800">
+              当前计算结果得分排名
+            </h3>
+            <BarChart
+              id="bar-chart-score"
+              data={results
+                .filter((r) => r.isValid)
+                .map((r) => ({
+                  name: r.name,
+                  value: parseFloat(r.score) || 0,
+                }))}
+              title="投标人得分排名"
+              xAxisName="投标人"
+              yAxisName="得分"
+              horizontal={true}
+              style={{ height: "300px", width: "100%" }}
+            />
           </div>
         </div>
       </div>
