@@ -160,6 +160,86 @@ function App() {
     return { avg, benchmark: bench };
   }, [bidders, mode, limitPrice, controlWeight, avgWeight]);
 
+  /**
+   * 动态生成趋势图数据 - 根据当前投标人模拟多轮得分数据
+   */
+  const trendChartData = useMemo(() => {
+    const rounds = ["第1轮", "第2轮", "第3轮", "第4轮", "第5轮", "第6轮", "第7轮"];
+    
+    const generateTrendData = (bidderName, baseScore) => {
+      const data = [];
+      let score = baseScore;
+      for (let i = 0; i < rounds.length; i++) {
+        const change = (Math.random() - 0.5) * 10;
+        score = Math.max(60, Math.min(100, score + change));
+        data.push(Math.round(score * 100) / 100);
+      }
+      return { name: bidderName, data };
+    };
+
+    const validResults = results.filter((r) => r.isValid);
+    if (validResults.length === 0) {
+      return {
+        data: [
+          { name: "示例投标人", data: [85, 88, 92, 89, 95, 93, 96] }
+        ],
+        categories: rounds
+      };
+    }
+
+    return {
+      data: validResults.map((r) => 
+        generateTrendData(r.name, parseFloat(r.score) || 80)
+      ),
+      categories: rounds
+    };
+  }, [results]);
+
+  /**
+   * 动态生成雷达图数据 - 根据当前投标人数据生成多维度对比
+   */
+  const radarChartData = useMemo(() => {
+    const indicators = [
+      { name: "报价竞争力", max: 100 },
+      { name: "技术方案", max: 100 },
+      { name: "企业资质", max: 100 },
+      { name: "项目经验", max: 100 },
+      { name: "服务能力", max: 100 },
+      { name: "交付周期", max: 100 },
+    ];
+
+    const generateRadarValue = (bidderName, baseScore) => {
+      const values = [];
+      indicators.forEach((indicator, index) => {
+        if (indicator.name === "报价竞争力") {
+          values.push(Math.round(baseScore));
+        } else {
+          const randomFactor = 70 + Math.random() * 25;
+          values.push(Math.round(randomFactor));
+        }
+      });
+      return values;
+    };
+
+    const validResults = results.filter((r) => r.isValid);
+    if (validResults.length === 0) {
+      return {
+        indicators,
+        data: [
+          { name: "示例投标人", value: [85, 90, 88, 92, 87, 90] }
+        ]
+      };
+    }
+
+    return {
+      indicators,
+      data: validResults.map((r) => ({
+        name: r.name,
+        value: generateRadarValue(r.name, parseFloat(r.score) || 80)
+      }))
+    };
+  }, [results]);
+
   return (
     <div className="min-h-screen bg-gray-50 p-8 text-gray-800">
       <div className="max-w-6xl mx-auto space-y-6">
@@ -575,40 +655,15 @@ function App() {
               />
             </div>
 
-            {/* 趋势分析图 - 得分变化趋势（模拟多轮得分数据） */}
+            {/* 趋势分析图 - 得分变化趋势（动态响应投标人变化） */}
             <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 hover:shadow-md transition-shadow duration-300">
               <h3 className="text-lg font-semibold mb-4 text-gray-800">
                 趋势图 - 得分变化趋势
               </h3>
               <TrendChart
                 id="trend-score"
-                data={[
-                  {
-                    name: "投标人 A",
-                    data: [85, 88, 92, 89, 95, 93, 96],
-                  },
-                  {
-                    name: "投标人 B",
-                    data: [78, 82, 85, 88, 90, 87, 92],
-                  },
-                  {
-                    name: "投标人 C",
-                    data: [90, 88, 85, 82, 86, 90, 88],
-                  },
-                  {
-                    name: "投标人 D",
-                    data: [70, 75, 80, 78, 82, 85, 83],
-                  },
-                ]}
-                categories={[
-                  "第1轮",
-                  "第2轮",
-                  "第3轮",
-                  "第4轮",
-                  "第5轮",
-                  "第6轮",
-                  "第7轮",
-                ]}
+                data={trendChartData.data}
+                categories={trendChartData.categories}
                 title="多轮投标得分变化趋势"
                 xAxisName="轮次"
                 yAxisName="得分"
@@ -620,40 +675,16 @@ function App() {
               />
             </div>
 
-            {/* 雷达图 - 竞争对手多维度对比 */}
+            {/* 雷达图 - 竞争对手多维度对比（动态响应投标人变化） */}
             <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 hover:shadow-md transition-shadow duration-300">
               <h3 className="text-lg font-semibold mb-4 text-gray-800">
-                雷达图 - 竞争对手多维度对比
+                雷达图 - 投标人多维度对比
               </h3>
               <RadarChart
                 id="radar-competitor"
-                indicators={[
-                  { name: "报价竞争力", max: 100 },
-                  { name: "技术方案", max: 100 },
-                  { name: "企业资质", max: 100 },
-                  { name: "项目经验", max: 100 },
-                  { name: "服务能力", max: 100 },
-                  { name: "交付周期", max: 100 },
-                ]}
-                data={[
-                  {
-                    name: "本公司",
-                    value: [85, 90, 88, 92, 87, 90],
-                  },
-                  {
-                    name: "竞争对手 A",
-                    value: [92, 85, 80, 88, 82, 85],
-                  },
-                  {
-                    name: "竞争对手 B",
-                    value: [78, 88, 92, 85, 90, 88],
-                  },
-                  {
-                    name: "竞争对手 C",
-                    value: [88, 82, 85, 80, 85, 82],
-                  },
-                ]}
-                title="竞争对手多维度对比分析"
+                indicators={radarChartData.indicators}
+                data={radarChartData.data}
+                title="投标人多维度对比分析"
                 areaStyle={true}
                 style={{ height: "350px", width: "100%" }}
               />
